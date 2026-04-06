@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ski AI — Ops Dashboard</title>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="dashboard-page">
+
+  <!-- NAV -->
+  <nav class="nav">
+    <div class="nav-inner">
+      <a href="index.html" class="logo">SKI<span>AI</span></a>
+      <div class="nav-links">
+        <a href="index.html">Live Status</a>
+        <a href="dashboard.html" class="active">Ops Dashboard</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="dash-layout">
+
+    <!-- LEFT: pipeline + upload -->
+    <aside class="dash-sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">Pipeline status</div>
+        <div class="pipeline">
+          <div class="p-step"><div class="p-num" style="background:#1a3a5c;color:#4a9edd">1</div><div class="p-info"><div class="p-name">Camera input</div><div class="p-desc">Webcam frames</div></div><span class="p-status s-idle" id="st-upload">Idle</span></div>
+          <div class="p-arrow">↓</div>
+          <div class="p-step"><div class="p-num" style="background:#3a2a0a;color:#e8a020">2</div><div class="p-info"><div class="p-name">PII sanitiser</div><div class="p-desc">Strips face data</div></div><span class="p-status s-idle" id="st-pii">Idle</span></div>
+          <div class="p-arrow">↓</div>
+          <div class="p-step"><div class="p-num" style="background:#2a1a4a;color:#9a7add">3</div><div class="p-info"><div class="p-name">Zone validator</div><div class="p-desc">Camera coverage</div></div><span class="p-status s-idle" id="st-zone">Idle</span></div>
+          <div class="p-arrow">↓</div>
+          <div class="p-step"><div class="p-num" style="background:#0a3a2a;color:#2ab87a">4</div><div class="p-info"><div class="p-name">Conditions LLM</div><div class="p-desc">Icy · powder · fog</div></div><span class="p-status s-idle" id="st-conditions">Idle</span></div>
+          <div class="p-arrow">↓</div>
+          <div class="p-step"><div class="p-num" style="background:#3a2a0a;color:#e8a020">5</div><div class="p-info"><div class="p-name">Head count</div><div class="p-desc">Crowd estimate</div></div><span class="p-status s-idle" id="st-headcount">Idle</span></div>
+          <div class="p-arrow">↓</div>
+          <div class="p-step"><div class="p-num" style="background:#3a0a0a;color:#dd4a4a">6</div><div class="p-info"><div class="p-name">Wait predictor</div><div class="p-desc">Queue duration</div></div><span class="p-status s-idle" id="st-wait">Idle</span></div>
+          <div class="p-arrow">↓</div>
+          <div class="p-step"><div class="p-num" style="background:#0a2a0a;color:#4add4a">7</div><div class="p-info"><div class="p-name">Ops assistant</div><div class="p-desc">Alerts + reports</div></div><span class="p-status s-idle" id="st-ops">Idle</span></div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Upload screenshots</div>
+        <div class="upload-slot" id="drop-village" onclick="document.getElementById('file-village').click()">
+          <div class="upload-icon">+</div>
+          <div class="upload-name" id="village-label">Village 360</div>
+          <div class="upload-hint">click or drop</div>
+        </div>
+        <div class="upload-slot" id="drop-mountain" onclick="document.getElementById('file-mountain').click()">
+          <div class="upload-icon">+</div>
+          <div class="upload-name" id="mountain-label">Mountain Top</div>
+          <div class="upload-hint">click or drop</div>
+        </div>
+        <input type="file" id="file-village" accept="image/*" style="display:none">
+        <input type="file" id="file-mountain" accept="image/*" style="display:none">
+        <button class="run-btn" id="run-btn" onclick="runPipeline()" disabled>Run Pipeline</button>
+        <button class="clear-btn" onclick="clearAll()">Clear</button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">History</div>
+        <div class="history-list" id="history-list"><div class="history-empty">No analyses yet</div></div>
+      </div>
+    </aside>
+
+    <!-- MAIN: metrics + cams + ops -->
+    <main class="dash-main">
+
+      <!-- Summary row -->
+      <div class="dash-summary">
+        <div class="sum-card">
+          <div class="sum-label">Total people</div>
+          <div class="sum-val" id="d-people">—</div>
+        </div>
+        <div class="sum-card">
+          <div class="sum-label">Avg wait</div>
+          <div class="sum-val" id="d-wait">—</div>
+        </div>
+        <div class="sum-card">
+          <div class="sum-label">Crowd level</div>
+          <div class="sum-val" id="d-level">—</div>
+        </div>
+        <div class="sum-card">
+          <div class="sum-label">Conditions</div>
+          <div class="sum-val sum-val-sm" id="d-cond">—</div>
+        </div>
+        <div class="sum-card">
+          <div class="sum-label">Last run</div>
+          <div class="sum-val sum-val-sm" id="d-lastrun">Never</div>
+        </div>
+      </div>
+
+      <!-- Camera cards -->
+      <div class="cam-row">
+        <!-- Village -->
+        <div class="cam-card">
+          <div class="cam-top">
+            <div class="cam-title">Village 360</div>
+            <span class="cam-badge badge-idle" id="badge-village">Idle</span>
+          </div>
+          <div class="cam-preview-wrap">
+            <img class="cam-preview" id="img-village" alt="Village 360">
+            <div class="cam-preview-ph" id="ph-village">No snapshot</div>
+          </div>
+          <div class="cam-zone-row">Zone: <span id="zone-village">—</span></div>
+          <div class="cond-row" id="conds-village"><span class="no-conds">No conditions</span></div>
+          <div class="cam-metrics-row">
+            <div class="cm"><div class="cm-lbl">People</div><div class="cm-val" id="d-vi-people">—</div></div>
+            <div class="cm"><div class="cm-lbl">Queue</div><div class="cm-val" id="d-vi-queue">—</div></div>
+            <div class="cm"><div class="cm-lbl">Wait</div><div class="cm-val" id="d-vi-wait">—</div></div>
+            <div class="cm"><div class="cm-lbl">Crowd</div><div class="cm-val" id="d-vi-level">—</div></div>
+          </div>
+          <div class="cam-bar-row">
+            <span>Crowd</span><span id="d-vi-pct">—</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" id="d-vi-bar" style="width:0%"></div></div>
+        </div>
+
+        <!-- Mountain Top -->
+        <div class="cam-card">
+          <div class="cam-top">
+            <div class="cam-title">Mountain Top</div>
+            <span class="cam-badge badge-idle" id="badge-mountain">Idle</span>
+          </div>
+          <div class="cam-preview-wrap">
+            <img class="cam-preview" id="img-mountain" alt="Mountain Top">
+            <div class="cam-preview-ph" id="ph-mountain">No snapshot</div>
+          </div>
+          <div class="cam-zone-row">Zone: <span id="zone-mountain">—</span></div>
+          <div class="cond-row" id="conds-mountain"><span class="no-conds">No conditions</span></div>
+          <div class="cam-metrics-row">
+            <div class="cm"><div class="cm-lbl">People</div><div class="cm-val" id="d-mt-people">—</div></div>
+            <div class="cm"><div class="cm-lbl">Queue</div><div class="cm-val" id="d-mt-queue">—</div></div>
+            <div class="cm"><div class="cm-lbl">Wait</div><div class="cm-val" id="d-mt-wait">—</div></div>
+            <div class="cm"><div class="cm-lbl">Crowd</div><div class="cm-val" id="d-mt-level">—</div></div>
+          </div>
+          <div class="cam-bar-row">
+            <span>Crowd</span><span id="d-mt-pct">—</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" id="d-mt-bar" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- Ops Assistant -->
+      <div class="ops-panel">
+        <div class="ops-header">
+          <div class="ops-title">Ops Assistant</div>
+          <div class="ops-subtitle">AI-generated staff alerts and skier recommendations</div>
+        </div>
+        <div class="ops-alerts" id="ops-alerts">
+          <div class="ops-empty">Run the pipeline to generate alerts and recommendations.</div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="js/data-store.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
